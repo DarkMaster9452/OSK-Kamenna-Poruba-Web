@@ -2,6 +2,7 @@ const express = require('express');
 const { z } = require('zod');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { validateBody } = require('../middleware/validate');
+const { sendServerError } = require('../middleware/errorHandler');
 const {
   listBlogPosts,
   createBlogPost,
@@ -78,7 +79,7 @@ router.get('/', async (req, res) => {
     return res.json({ items });
   } catch (error) {
     console.error('Blog list failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa načítať blog príspevky.' });
+    return sendServerError(res, error, 'Nepodarilo sa načítať blog príspevky.');
   }
 });
 
@@ -93,7 +94,7 @@ router.get('/manage', requireAuth, requireRole('blogger', 'coach', 'admin'), asy
     return res.json({ items });
   } catch (error) {
     console.error('Blog manage list failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa načítať blog príspevky.' });
+    return sendServerError(res, error, 'Nepodarilo sa načítať blog príspevky.');
   }
 });
 
@@ -106,7 +107,7 @@ router.get('/slug/:slug', async (req, res) => {
     return res.json({ item: mapRow(row) });
   } catch (error) {
     console.error('Blog get by slug failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa načítať blog príspevok.' });
+    return sendServerError(res, error, 'Nepodarilo sa načítať blog príspevok.');
   }
 });
 
@@ -119,7 +120,7 @@ router.get('/:id', async (req, res) => {
     return res.json({ item: mapRow(row) });
   } catch (error) {
     console.error('Blog get by id failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa načítať blog príspevok.' });
+    return sendServerError(res, error, 'Nepodarilo sa načítať blog príspevok.');
   }
 });
 
@@ -153,7 +154,7 @@ router.post('/', requireAuth, requireRole('blogger', 'coach', 'admin'), validate
     return res.status(201).json({ item: mapRow(row) });
   } catch (error) {
     console.error('Blog create failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa vytvoriť blog príspevok.' });
+    return sendServerError(res, error, 'Nepodarilo sa vytvoriť blog príspevok.');
   }
 });
 
@@ -181,7 +182,7 @@ router.put('/:id', requireAuth, requireRole('blogger', 'coach', 'admin'), valida
     return res.json({ item: mapRow(updatedRow) });
   } catch (error) {
     console.error('Blog update failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa upraviť blog príspevok.' });
+    return sendServerError(res, error, 'Nepodarilo sa upraviť blog príspevok.');
   }
 });
 
@@ -209,7 +210,7 @@ router.delete('/:id', requireAuth, requireRole('blogger', 'coach', 'admin'), asy
     return res.status(204).send();
   } catch (error) {
     console.error('Blog delete failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa odstrániť blog príspevok.' });
+    return sendServerError(res, error, 'Nepodarilo sa odstrániť blog príspevok.');
   }
 });
 

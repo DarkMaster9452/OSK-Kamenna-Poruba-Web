@@ -389,9 +389,19 @@
             document.getElementById('articleWrapper').style.display = 'block';
         }
 
+        // A failed session check must not block public content
+        async function syncUserSafe() {
+            try {
+                return await window.OSKSession.syncCurrentUserFromSession();
+            } catch (error) {
+                console.warn('Session check failed:', error);
+                return { username: null, role: null, playerCategory: null, isLoggedIn: false };
+            }
+        }
+
         async function init() {
             if (window.OSKSession) {
-                currentUser = await window.OSKSession.syncCurrentUserFromSession();
+                currentUser = await syncUserSafe();
             }
 
             // Support pretty URL /blog/:slug and legacy ?id= query param
@@ -434,7 +444,7 @@
 
         window.addEventListener('osk-auth-changed', async () => {
             if (window.OSKSession) {
-                currentUser = await window.OSKSession.syncCurrentUserFromSession();
+                currentUser = await syncUserSafe();
             }
             if (currentPost) renderManageActions(currentPost);
         });

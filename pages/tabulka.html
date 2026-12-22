@@ -1869,7 +1869,7 @@
         window.addEventListener('load', async function () {
             // Standardized session safety
             if (window.OSKSession) {
-                currentUser = await window.OSKSession.syncCurrentUserFromSession();
+                currentUser = await window.OSKSession.syncCurrentUserFromSession().catch(() => currentUser);
             }
 
             initStandingsTabs();

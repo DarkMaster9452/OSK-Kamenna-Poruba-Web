@@ -2,6 +2,7 @@ const express = require('express');
 const { z } = require('zod');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { validateBody } = require('../middleware/validate');
+const { sendServerError } = require('../middleware/errorHandler');
 const {
   listBlogPosts,
   createBlogPost,
@@ -78,14 +79,14 @@ router.get('/', async (req, res) => {
     return res.json({ items });
   } catch (error) {
     console.error('Blog list failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa načítať blog príspevky.' });
+    return sendServerError(res, error, 'Nepodarilo sa načítať blog príspevky.');
   }
 });
 
 router.get('/manage', requireAuth, requireRole('blogger', 'coach', 'admin'), async (req, res) => {
   try {
     const rows = await listBlogPosts();
-    const visibleRows = req.user.role === 'admin'
+    const visibleRows = ['admin', 'blogger', 'coach'].includes(req.user.role)
       ? rows
       : rows.filter((row) => row.createdById === req.user.id);
 
@@ -93,7 +94,7 @@ router.get('/manage', requireAuth, requireRole('blogger', 'coach', 'admin'), asy
     return res.json({ items });
   } catch (error) {
     console.error('Blog manage list failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa načítať blog príspevky.' });
+    return sendServerError(res, error, 'Nepodarilo sa načítať blog príspevky.');
   }
 });
 
@@ -106,7 +107,7 @@ router.get('/slug/:slug', async (req, res) => {
     return res.json({ item: mapRow(row) });
   } catch (error) {
     console.error('Blog get by slug failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa načítať blog príspevok.' });
+    return sendServerError(res, error, 'Nepodarilo sa načítať blog príspevok.');
   }
 });
 
@@ -119,7 +120,7 @@ router.get('/:id', async (req, res) => {
     return res.json({ item: mapRow(row) });
   } catch (error) {
     console.error('Blog get by id failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa načítať blog príspevok.' });
+    return sendServerError(res, error, 'Nepodarilo sa načítať blog príspevok.');
   }
 });
 
@@ -153,7 +154,7 @@ router.post('/', requireAuth, requireRole('blogger', 'coach', 'admin'), validate
     return res.status(201).json({ item: mapRow(row) });
   } catch (error) {
     console.error('Blog create failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa vytvoriť blog príspevok.' });
+    return sendServerError(res, error, 'Nepodarilo sa vytvoriť blog príspevok.');
   }
 });
 
@@ -181,7 +182,7 @@ router.put('/:id', requireAuth, requireRole('blogger', 'coach', 'admin'), valida
     return res.json({ item: mapRow(updatedRow) });
   } catch (error) {
     console.error('Blog update failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa upraviť blog príspevok.' });
+    return sendServerError(res, error, 'Nepodarilo sa upraviť blog príspevok.');
   }
 });
 
@@ -209,140 +210,7 @@ router.delete('/:id', requireAuth, requireRole('blogger', 'coach', 'admin'), asy
     return res.status(204).send();
   } catch (error) {
     console.error('Blog delete failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa odstrániť blog príspevok.' });
-  }
-});
-
-module.exports = router;
-
-router.get('/manage', requireAuth, requireRole('blogger', 'coach', 'admin'), async (req, res) => {
-  try {
-    const rows = await listBlogPosts();
-    const visibleRows = ['admin', 'blogger', 'coach'].includes(req.user.role)
-      ? rows
-      : rows.filter((row) => row.createdById === req.user.id);
-
-    const items = visibleRows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      content: row.content,
-      imageUrl: row.imageUrl || null,
-      tags: row.tags || [],
-      published: row.published,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      createdBy: row.createdBy.username
-    }));
-
-    return res.json({ items });
-  } catch (error) {
-    console.error('Blog manage list failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa načítať blog príspevky.' });
-  }
-});
-
-router.post('/', requireAuth, requireRole('blogger', 'coach', 'admin'), validateBody(createBlogPostSchema), async (req, res) => {
-  try {
-    const row = await createBlogPost(req.body, req.user.id);
-    const item = {
-      id: row.id,
-      title: row.title,
-      content: row.content,
-      imageUrl: row.imageUrl || null,
-      tags: row.tags || [],
-      published: row.published,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      createdBy: row.createdBy.username
-    };
-
-    await writeAuditSafe({
-      actorUserId: req.user.id,
-      action: 'blog_post_created',
-      entityType: 'blog_post',
-      entityId: row.id,
-      details: {
-        title: row.title,
-        published: row.published
-      }
-    });
-
-    return res.status(201).json({ item });
-  } catch (error) {
-    console.error('Blog create failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa vytvoriť blog príspevok.' });
-  }
-});
-
-router.put('/:id', requireAuth, requireRole('blogger', 'coach', 'admin'), validateBody(createBlogPostSchema), async (req, res) => {
-  try {
-    const row = await findBlogPostById(req.params.id);
-    if (!row) {
-      return res.status(404).json({ message: 'Blog príspevok neexistuje.' });
-    }
-
-    if (!['admin','blogger','coach'].includes(req.user.role) && row.createdById !== req.user.id) {
-      return res.status(403).json({ message: 'Nemáte oprávnenie upraviť cudzí blog príspevok.' });
-    }
-
-    const updatedRow = await updateBlogPost(req.params.id, req.body);
-    const item = {
-      id: updatedRow.id,
-      title: updatedRow.title,
-      content: updatedRow.content,
-      imageUrl: updatedRow.imageUrl || null,
-      tags: updatedRow.tags || [],
-      published: updatedRow.published,
-      createdAt: updatedRow.createdAt,
-      updatedAt: updatedRow.updatedAt,
-      createdBy: updatedRow.createdBy.username
-    };
-
-    await writeAuditSafe({
-      actorUserId: req.user.id,
-      action: 'blog_post_updated',
-      entityType: 'blog_post',
-      entityId: updatedRow.id,
-      details: {
-        title: updatedRow.title,
-        published: updatedRow.published
-      }
-    });
-
-    return res.json({ item });
-  } catch (error) {
-    console.error('Blog update failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa upraviť blog príspevok.' });
-  }
-});
-
-router.delete('/:id', requireAuth, requireRole('blogger', 'coach', 'admin'), async (req, res) => {
-  try {
-    const row = await findBlogPostById(req.params.id);
-    if (!row) {
-      return res.status(404).json({ message: 'Blog príspevok neexistuje.' });
-    }
-
-    if (!['admin','blogger','coach'].includes(req.user.role) && row.createdById !== req.user.id) {
-      return res.status(403).json({ message: 'Nemáte oprávnenie odstrániť cudzí blog príspevok.' });
-    }
-
-    await deleteBlogPost(req.params.id);
-
-    await writeAuditSafe({
-      actorUserId: req.user.id,
-      action: 'blog_post_deleted',
-      entityType: 'blog_post',
-      entityId: row.id,
-      details: {
-        title: row.title
-      }
-    });
-
-    return res.status(204).send();
-  } catch (error) {
-    console.error('Blog delete failed:', error);
-    return res.status(500).json({ message: error.message || 'Nepodarilo sa odstrániť blog príspevok.' });
+    return sendServerError(res, error, 'Nepodarilo sa odstrániť blog príspevok.');
   }
 });
 

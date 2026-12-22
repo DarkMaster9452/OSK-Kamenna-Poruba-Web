@@ -997,9 +997,28 @@
                 : '<div class="muted" style="grid-column:1/-1;">Žiadne ďalšie príspevky.</div>';
         }
 
+        // A failed session check must not block public content
+        async function syncUserSafe() {
+            try {
+                return await window.OSKSession.syncCurrentUserFromSession();
+            } catch (error) {
+                console.warn('Session check failed:', error);
+                return { username: null, role: null, playerCategory: null, isLoggedIn: false };
+            }
+        }
+
+        function renderLoadError() {
+            document.getElementById('featuredSection').style.display = 'none';
+            document.getElementById('postsContainer').innerHTML = `
+                <div class="muted" role="alert" style="margin-top: 12px;grid-column:1/-1;">
+                    Príspevky sa momentálne nepodarilo načítať. Skúste to prosím o chvíľu.
+                    <button class="btn btn-back" type="button" onclick="refresh()">Skúsiť znova</button>
+                </div>`;
+        }
+
         async function refresh() {
             if (window.OSKSession) {
-                currentUser = await window.OSKSession.syncCurrentUserFromSession();
+                currentUser = await syncUserSafe();
             } else {
                 const raw = localStorage.getItem('currentUser');
                 currentUser = raw ? JSON.parse(raw) : { username: null, role: null, playerCategory: null, isLoggedIn: false };
@@ -1018,8 +1037,15 @@
                 if (roleInfo) roleInfo.textContent = '';
             }
 
-            const publicPosts = await loadPublicPosts();
-            await loadManagePosts();
+            let publicPosts;
+            try {
+                publicPosts = await loadPublicPosts();
+                await loadManagePosts();
+            } catch (error) {
+                console.error(error);
+                renderLoadError();
+                return;
+            }
 
             const byId = new Map();
             publicPosts.forEach((item) => byId.set(item.id, item));
@@ -1137,7 +1163,7 @@
 
         document.addEventListener('DOMContentLoaded', async () => {
             if (window.OSKSession) {
-                currentUser = await window.OSKSession.syncCurrentUserFromSession();
+                currentUser = await syncUserSafe();
             }
             await refresh();
 
@@ -1155,7 +1181,7 @@
 
         window.addEventListener('osk-auth-changed', async () => {
             if (window.OSKSession) {
-                currentUser = await window.OSKSession.syncCurrentUserFromSession();
+                currentUser = await syncUserSafe();
             }
             refresh().catch(console.error);
         });

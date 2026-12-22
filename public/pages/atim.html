@@ -428,7 +428,7 @@
 
         window.addEventListener('load', async () => {
             if (window.OSKSession) {
-                await window.OSKSession.syncCurrentUserFromSession();
+                await window.OSKSession.syncCurrentUserFromSession().catch(console.warn);
             }
             loadPlayers();
         });

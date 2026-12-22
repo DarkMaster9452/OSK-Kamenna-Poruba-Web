@@ -2,6 +2,7 @@
 const { getCookieBaseOptions, getCookieValueCandidates } = require('../config/cookies');
 const { verifyAccessToken, signAccessToken } = require('../services/token.service');
 const { findUserById, findUserByUsername } = require('../data/repository');
+const { isDatabaseUnavailableError } = require('./errorHandler');
 
 function getTokenFromRequest(req) {
   const cookieTokens = getCookieValueCandidates(req, env.cookieName);
@@ -99,6 +100,10 @@ async function requireAuth(req, res, next) {
 
     return next();
   } catch (err) {
+    // A database outage must not look like an expired session (that logs the user out)
+    if (isDatabaseUnavailableError(err)) {
+      return next(err);
+    }
     return res.status(401).json({ message: 'Neautorizované' });
   }
 }
